@@ -284,7 +284,7 @@ function handle(line: string): void {
       (upStreak.get(s.symbol) ?? 0) >= 6 &&
       (cooldownUntil.get(s.symbol) ?? -1) <= tradeBars,
   );
-  const best = ranked[0];
+  const best = qualified[0] ?? ranked[0];
   // Market breadth gate: if the median asset is falling over 18h, cap
   // exposure hard no matter how good the single best name looks.
   const med18 = [...signals].sort((a, b) => a.mom18 - b.mom18)[Math.floor(signals.length / 2)].mom18;
@@ -378,7 +378,7 @@ function handle(line: string): void {
           exiting.add(pos.symbol);
           plannedSellValue += pos.value;
         }
-      } else if (pos.value > tgt * 1.6 && pos.value - tgt > equity * 0.03) {
+      } else if ((pos.value > tgt * 1.25 && pos.value - tgt > equity * 0.02) || pos.value > equity * 0.24) {
         const frac = Math.min(0.9, (pos.value - tgt) / pos.value);
         sellQty(pos, frac);
         plannedSellValue += pos.value * frac;
@@ -415,8 +415,9 @@ function handle(line: string): void {
     // open a micro position in the strongest name not held. Cheap
     // insurance for the 8-trade guardrail in a flat/falling window.
     if (filledTrades + orders.length < 12 && tradeBars >= 42) {
+      const ordered = new Set(orders.map((o) => o.symbol));
       const pos = [...positions.values()]
-        .filter((p) => !exiting.has(p.symbol) && p.value > equity * 0.012)
+        .filter((p) => !exiting.has(p.symbol) && !ordered.has(p.symbol) && p.value > equity * 0.012)
         .sort((a, b) => b.value - a.value)[0];
       const fresh = ranked.find((s) => !positions.has(s.symbol) && !exiting.has(s.symbol));
       if (pos && (filledTrades % 2 === 0 || !fresh)) {
